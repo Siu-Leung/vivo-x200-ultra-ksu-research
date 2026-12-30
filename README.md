@@ -36,16 +36,41 @@ KSuRoot 4.1.2 的 `BundledPayloadCatalog.resolve()` 用设备身份串（`ro.pro
 catalog 里没有 6bf813 对应条目。OTA 成功切槽后会变成“无现成载荷”的状态。
 更新系统前先备份 `/data/local/tmp/{libbs.so,libcve43499root.so,do-root.sh}`。
 
+## 最新进展：已升 OriginOS 7，改用 CVE-2026-99490 一键恢复（2026-12-31）
+
+本机随后升级到 **OriginOS 7**：
+
+- `17.2.13.3.W10` → 内核 `6.6.127-android15-8-gd489d4ad2a70`（旧 43499 失效，用 **CVE-2026-98260** 成功提过 root）
+- `17.2.13.4.W10`（当前）→ 内核 `6.6.127-android15-8-g74f250df7ca1`（内核 commit 变了，98260 也不能用，改用 **CVE-2026-99490**）
+
+当前 17.2.13.4 上已实现 **AxKit 插件一键恢复 Root**（替换插件 `common/ksu.sh` 为 99490 链，其他功能文件零改动）：
+
+- 真机重启后一键实测通过：`run_chain.sh` 本体 **约 2 秒**完成，`su` → `uid=0(root) context=u:r:ksu:s0`，
+  `kernelsu ... Live` 正常加载，SELinux Enforcing，`post-fs-data` / `services` 补启动阶段 `rc=0`。
+- KernelSU 管理器建议用 **官方 v3.3.1**（uapi 5，与 99490 的 `bind_table.txt` 匹配）。
+
+详细过程、使用条件与脚本：
+→ [docs/ORIGIN7-99490.md](docs/ORIGIN7-99490.md) · 插件脚本 [docs/axkit-tools/ksu.sh](docs/axkit-tools/ksu.sh)
+
+配套 KernelSU / AxManager 分支与构建包：
+- 官方 KernelSU v3.3.1 管理器配合 99490 链（fork 代码见 `Siu-Leung/AxManager` 的 `android17-compat-review` 分支，
+  用于修复 AxManager v3.0.0 在 Android 17 上的服务回连与包列表问题）。
+
 ## 仓库结构
 
 ```
 .
 ├── README.md                 ← 本文件
 ├── docs/
-│   └── AUDIT-LEDGER.md       ← 完整审计账本（18 Facts / 5 Closed / 2 Findings）
+│   ├── AUDIT-LEDGER.md       ← 43499 阶段审计账本（18 Facts / 5 Closed / 2 Findings）
+│   ├── ORIGIN7-99490.md      ← OriginOS 7 / CVE-2026-99490 与 AxKit 一键 Root 文档
+│   └── axkit-tools/
+│       ├── ksu.sh            ← AxKit 插件新版 Root 恢复脚本（调用 99490，接口不变）
+│       └── MANIFEST.sha256   ← 12 个 99490 资产的 sha256 清单
 └── tools/
     ├── vendor_boot_study.py  ← vendor_boot.img → LZ4-legacy → cpio → vr.ko → tag 偏移
-    └── vrko_tag_scan.py      ← 独立 vr.ko 扫描（vermagic/srcversion/tagA/tagB）
+    ├── vrko_tag_scan.py      ← 独立 vr.ko 扫描（vermagic/srcversion/tagA/tagB）
+    └── build_axkit_kit.py    ← 从官方 VivoRoot v3.12.0 APK 提取并校验生成 p99490 资产
 ```
 
 ## 工具用法
